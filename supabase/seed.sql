@@ -1,0 +1,2 @@
+-- Provision local synthetic owners and shops following README.md.
+-- Keep environment-specific accounts and credentials out of seed migrations.
