@@ -17,3 +17,11 @@
 ## Pilot measurements
 
 Record weekly customer status-call totals before and during the pilot. For on-time updates, count resolved on-time commitments and overdue active commitments from job deadlines and commitment history. Use on-time commitments divided by on-time plus missed commitments. Exclude future pending commitments and those replaced or cancelled before their deadline. Record AI retention settings before enabling drafting for staff.
+
+## Platform administration
+
+Provision a dedicated, confirmed Supabase Auth account for each platform administrator. Use an operator SQL session to insert the user's UUID into `app_private.platform_admins`. Grant no shop membership to that account. On first sign-in, the administrator enrolls MFA and is redirected to `/admin`. Remove the platform role by deleting that account's row from `app_private.platform_admins`. The database records both changes.
+
+The dashboard exposes shop names, status, active member counts, and total repair counts. Suspension blocks new staff and customer operations. Reactivation restores access for unexpired links that have not been revoked. Keep the generated tracking link in the staff preview or clipboard until the staff member chooses a recipient in WhatsApp.
+
+The additional one-minute limits are 30 sign-in attempts per trusted caller and 10 per account, 120 tracking reads per caller and 60 per verified repair, 10 link creations per staff account and 30 per shop, and 10 suspension actions per platform administrator. Review these starting thresholds with pilot traffic.

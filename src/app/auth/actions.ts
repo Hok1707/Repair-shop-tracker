@@ -7,6 +7,7 @@ import { sameOrigin } from "@/lib/customer-security";
 import { setupCookie, createSetupTicket, hasSetupTicket } from "@/lib/invitation";
 import { staffSession } from "@/lib/staff";
 import { staffClient } from "@/lib/supabase";
+import { callerBucket, checkRateLimit, rateBucket } from "@/lib/rate-limit";
 
 export type AuthState = { error?: string; secret?: string; factor?: string };
 
@@ -14,7 +15,15 @@ export async function signIn(_: AuthState, form: FormData): Promise<AuthState> {
   const client = await staffClient();
   const email = String(form.get("email") ?? "").trim();
   const password = String(form.get("password") ?? "");
-  if (!email || !password) return { error: "Enter your email and password." };
+  if (!email || email.length > 254 || !password || password.length > 256) return { error: "Enter your email and password." };
+  try {
+    if (await checkRateLimit(callerBucket(await headers(), "sign-in"), 30) !== "allowed"
+      || await checkRateLimit(rateBucket("sign-in", "account", email.toLowerCase()), 10) !== "allowed") {
+      return { error: "Too many attempts. Try again in a moment." };
+    }
+  } catch {
+    return { error: "Sign-in failed. Check your email and password and try again." };
+  }
   const { error } = await client.auth.signInWithPassword({ email, password });
   if (error) return { error: "Sign-in failed. Check your email and password and try again." };
   redirect("/staff");

@@ -1,3 +1,4 @@
+import { getTranslator } from "@/lib/request-preferences";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionForm } from "@/components/action-form";
@@ -30,6 +31,7 @@ function historyLabel(entry: Event) {
 export default async function JobPage({ params, searchParams }: {
   params: Promise<{ shopId: string; jobId: string }>; searchParams: Promise<{ before?: string }>;
 }) {
+  const { t, locale } = await getTranslator();
   const [{ shopId, jobId }, query] = await Promise.all([params, searchParams]);
   if (!isId(jobId)) notFound();
   const { client, role, shop } = await requireStaff(shopId);
@@ -54,61 +56,61 @@ export default async function JobPage({ params, searchParams }: {
   const path = `${root}/${jobId}`;
   const statusChoices = Object.entries(statusLabels).filter(([next]) => canTransition(job.status, next as RepairStatus, quote?.decision === "approved"));
 
-  return <main className="stack">
-    <Link href={root} className="job-link">Back to repairs</Link>
-    <div className="row split"><h1 className="break-long">{job.device_make} {job.device_model}</h1><span className="pill">{statusLabels[job.status]}</span></div>
+  return <main className="repair-dashboard">
+    <Link href={root} className="job-link">{t("Back to repairs")}</Link>
+    <header className="repair-hero"><h1 className="break-long">{job.device_make} {job.device_model}</h1><span className="pill">{t(statusLabels[job.status])}</span></header>
     <div className="details-grid">
       <div className="stack">
-        <section className="card stack"><h2>Repair details</h2>
-          <div><h3>Reported issue · staff only</h3><p className="break-long">{job.reported_issue}</p></div>
-          {job.customer_name && <div><h3>Customer contact · staff only</h3><p className="break-long">{job.customer_name}<br />{job.contact}</p></div>}
-          {statusChoices.length > 0 && <ActionForm action={action} label="Update status">
+        <section className="card stack"><h2>{t("Repair details")}</h2>
+          <div><h3>{t("Reported issue · staff only")}</h3><p className="break-long">{job.reported_issue}</p></div>
+          {job.customer_name && <div><h3>{t("Customer contact · staff only")}</h3><p className="break-long">{job.customer_name}<br />{job.contact}</p></div>}
+          {statusChoices.length > 0 && <ActionForm action={action} label={t("Update status")}>
             <input type="hidden" name="operation" value="status" />
-            <label>Next status<select name="status">{statusChoices.map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
+            <label>{t("Next status")}<select name="status">{statusChoices.map(([key, label]) => <option key={key} value={key}>{t(label)}</option>)}</select></label>
           </ActionForm>}
-          {!job.closed_at && quote?.decision !== "approved" && job.status !== "ready" && <p className="muted">The current quote needs approval before work can proceed.</p>}
-          {role === "owner" && job.closed_at && job.customer_name && <ActionForm action={action} label="Remove contact details" secondary>
+          {!job.closed_at && quote?.decision !== "approved" && job.status !== "ready" && <p className="muted">{t("The current quote needs approval before work can proceed.")}</p>}
+          {role === "owner" && job.closed_at && job.customer_name && <ActionForm action={action} label={t("Remove contact details")} secondary>
             <input type="hidden" name="operation" value="delete-contact" />
-            <p className="muted">Contact details can be removed {shop.retention_days} days after closure.</p>
+            <p className="muted">{t("Contact details can be removed")} {new Intl.NumberFormat(locale).format(shop.retention_days)} {t("days after closure.")}</p>
           </ActionForm>}
         </section>
-        <section className="card stack"><h2>Repair quote</h2>
-          {quote && <div><span className="pill">Version {quote.version} · {quote.decision ?? "Awaiting approval"}</span>
-            <p className="quote-amount">{money(quote.amount_minor, quote.currency)}</p><p className="break-long">{quote.scope}</p></div>}
+        <section className="card stack"><h2>{t("Repair quote")}</h2>
+          {quote && <div><span className="pill">{t("Version")} {quote.version} · {t(quote.decision ?? "Awaiting approval")}</span>
+            <p className="quote-amount">{money(quote.amount_minor, quote.currency, locale)}</p><p className="break-long">{quote.scope}</p></div>}
           {!job.closed_at && job.status !== "ready" && <ActionForm action={action} label={quote ? "Issue revised quote" : "Issue quote"}>
             <input type="hidden" name="operation" value="quote" />
-            <label>Scope of work<textarea name="scope" required maxLength={1000} defaultValue={quote?.scope} /></label>
-            <label>Currency<select name="currency" defaultValue={quote?.currency ?? "USD"}><option value="USD">USD</option><option value="KHR">KHR</option></select></label>
-            <label>Total<input name="amount" inputMode="decimal" required maxLength={18} /></label>
+            <label>{t("Scope of work")}<textarea name="scope" required maxLength={1000} defaultValue={quote?.scope} /></label>
+            <label>{t("Currency")}<select name="currency" defaultValue={quote?.currency ?? "USD"}><option value="USD">USD</option><option value="KHR">KHR</option></select></label>
+            <label>{t("Total")}<input name="amount" inputMode="decimal" required maxLength={18} /></label>
           </ActionForm>}
-          {!quote && job.closed_at && <p className="muted">No quote was issued.</p>}
+          {!quote && job.closed_at && <p className="muted">{t("No quote was issued.")}</p>}
         </section>
-        <section className="card stack" id="history"><h2>Job history</h2>
+        <section className="card stack" id="history"><h2>{t("Job history")}</h2>
           <ul className="update-list">{history.map((entry) => <li key={entry.id}>
-            <div className="row split"><strong>{historyLabel(entry)}</strong><time dateTime={entry.created_at} className="muted">{formatDeadline(entry.created_at, shop.time_zone)}</time></div>
+            <div className="row split"><strong>{t(historyLabel(entry))}</strong><time dateTime={entry.created_at} className="muted">{formatDeadline(entry.created_at, shop.time_zone, locale)}</time></div>
             {entry.details.message && <p className="break-long">{entry.details.message}</p>}
           </li>)}</ul>
-          {(before || historyResult.data.length > 50) && <nav aria-label="History pages" className="row">
-            {before && <Link className="secondary" href={path + "#history"}>Latest history</Link>}
-            {historyResult.data.length > 50 && <Link className="secondary" href={`${path}?before=${history.at(-1)!.id}#history`}>Older history</Link>}
+          {(before || historyResult.data.length > 50) && <nav aria-label={t("History pages")} className="row">
+            {before && <Link className="secondary" href={path + "#history"}>{t("Latest history")}</Link>}
+            {historyResult.data.length > 50 && <Link className="secondary" href={`${path}?before=${history.at(-1)!.id}#history`}>{t("Older history")}</Link>}
           </nav>}
         </section>
       </div>
       <div className="stack">
-        <section className="card stack"><h2>Customer tracking link</h2>
-          <p className="muted">Share with the customer. Generating a new link replaces the current one.</p>
-          <ActionForm action={action} label="Generate tracking link" buttons={{ primary: "issue-link", secondary: { label: "Revoke link", value: "revoke-link" } }} />
+        <section className="card stack"><h2>{t("Customer tracking link")}</h2>
+          <p className="muted">{t("Share with the customer. Generating a new link replaces the current one.")}</p>
+          <ActionForm action={action} label={t("Generate tracking link")} buttons={{ primary: "issue-link", secondary: { label: "Revoke link", value: "revoke-link" } }} />
         </section>
         {!job.closed_at && <>
-          <section className="card stack"><h2>Next update by</h2>
-            <p className="muted">{job.next_update_by ? formatDeadline(job.next_update_by, shop.time_zone) : "No update scheduled"}</p>
-            <ActionForm action={action} label="Save deadline">
+          <section className="card stack"><h2>{t("Next update by")}</h2>
+            <p className="muted">{job.next_update_by ? formatDeadline(job.next_update_by, shop.time_zone, locale) : t("No update scheduled")}</p>
+            <ActionForm action={action} label={t("Save deadline")}>
               <input type="hidden" name="operation" value="deadline" />
-              <label>Deadline ({shop.time_zone})<input type="datetime-local" name="deadline" required /></label>
+              <label>{t("Deadline")} ({shop.time_zone})<input type="datetime-local" name="deadline" required /></label>
             </ActionForm>
-            {job.next_update_by && <ActionForm action={action} label="Clear deadline" secondary><input type="hidden" name="operation" value="deadline" /></ActionForm>}
+            {job.next_update_by && <ActionForm action={action} label={t("Clear deadline")} secondary><input type="hidden" name="operation" value="deadline" /></ActionForm>}
           </section>
-          <section className="card stack"><h2>Customer update</h2>
+          <section className="card stack"><h2>{t("Customer update")}</h2>
             <UpdateComposer action={action} endpoint={path + "/draft-update"} timeZone={shop.time_zone}
               drafting={Boolean(process.env.OPENAI_API_KEY && process.env.OPENAI_MODEL)} />
           </section>

@@ -68,7 +68,7 @@ Use the typography, whitespace, and focused calls to action of Apple's product p
 
 ### Customer tracking
 
-Lead with the actual state, such as **Your repair is underway** or **Ready for pickup**. Use a single-column layout on phones and a two-column layout on wide screens, with progress on the left and the quote or latest update on the right. On phones, show a pending quote before the timeline so approval is easy to find. Show the scope and total beside the **Approve quote** and **Decline** actions. Use a vertical progress timeline with text labels and a clearly marked current step. For unavailable links, display a short message asking the customer to contact the shop for a new link.
+Lead with the actual state, such as **Your repair is underway** or **Ready for pickup**. Use a single-column layout on phones and a two-column layout on wide screens. Put a pending quote before the timeline in both reading and visual order. Once a decision is recorded, lead with progress. Place shop updates below the quote and timeline. Show the scope and total beside the **Approve quote** and **Decline** actions. Use a vertical progress timeline with text labels and a clearly marked current step. For unavailable links, display a short message asking the customer to contact the shop for a new link.
 
 ### Staff dashboard
 

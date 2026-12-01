@@ -76,6 +76,7 @@ export async function updateRepair(shopId: string, jobId: string, _: FormResult,
       return { error: "This action is unavailable." };
   }
   if (response.error) {
+    if (response.error.code === "P4290") return { error: "Too many requests. Try again in a moment." };
     return { error: response.error.code === "22023" ? response.error.message : "Could not save the change. Refresh the repair and try again." };
   }
   revalidatePath(`/staff/${shopId}/jobs`);

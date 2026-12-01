@@ -1,9 +1,12 @@
 "use client";
 
+import { useTranslator } from "@/components/preference-controls";
+
 import { useActionState, useEffect, useState } from "react";
 import { acceptInvite } from "@/app/auth/actions";
 
 export function InviteForm() {
+  const { t } = useTranslator();
   const [token, setToken] = useState<string | null>(null);
   const [state, accept, pending] = useActionState(acceptInvite, {});
   useEffect(() => {
@@ -14,11 +17,11 @@ export function InviteForm() {
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  if (token === null) return <p role="status">Loading invitation…</p>;
-  if (!token) return <p role="status">Open the link from your invitation email to continue.</p>;
+  if (token === null) return <p role="status">{t("Loading invitation…")}</p>;
+  if (!token) return <p role="status">{t("Open the link from your invitation email to continue.")}</p>;
   return <form action={accept} className="stack">
     <input type="hidden" name="token" value={token} />
-    {state.error && <p className="error" role="alert">{state.error}</p>}
-    <button className="primary" disabled={pending}>Accept invitation</button>
+    {state.error && <p className="error" role="alert">{t(state.error)}</p>}
+    <button className="primary" disabled={pending}>{t("Accept invitation")}</button>
   </form>;
 }

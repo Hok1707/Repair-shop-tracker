@@ -1,10 +1,10 @@
 import "server-only";
-import { createHmac } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { customerCsrf, digestToken, sameOrigin, secureEqual, validToken } from "./customer-security";
 import { appOrigin } from "./env";
 import { isId, type CustomerJob } from "./repair";
 import { serviceClient } from "./supabase";
+import { callerBucket, checkRateLimit } from "./rate-limit";
 
 export const customerCookie = "repair_link";
 export const privateResponse = (payload: object, status = 200) => NextResponse.json(payload, {
@@ -20,18 +20,12 @@ function sessionSecret() {
 }
 
 async function rateLimited(bucket: string, limit: number) {
-  const { data, error } = await serviceClient().rpc("consume_rate", { p_bucket: bucket, p_limit: limit });
-  if (error) throw new Error("Rate meter unavailable.");
-  if (data) return null;
+  const limitResult = await checkRateLimit(bucket, limit);
+  if (limitResult === "unavailable") throw new Error("Rate meter unavailable.");
+  if (limitResult === "allowed") return null;
   const response = privateResponse({ error: "Too many requests. Try again in a moment." }, 429);
   response.headers.set("Retry-After", "60");
   return response;
-}
-
-function callerBucket(request: Request, action: string) {
-  const address = process.env.VERCEL ? request.headers.get("x-vercel-forwarded-for")?.split(",")[0]?.trim() : "local";
-  const caller = createHmac("sha256", sessionSecret()).update(address || "unknown").digest("hex");
-  return `${action}:caller:${caller}`;
 }
 
 async function checkLink(jobId: string, token: string) {
@@ -72,8 +66,12 @@ export async function customerDetails(request: NextRequest, jobId: string) {
   const token = request.cookies.get(customerCookie)?.value;
   if (!isId(jobId) || !validToken(token)) return missingLink();
   try {
+    const limited = await rateLimited(callerBucket(request.headers, "tracking-read"), 120);
+    if (limited) return limited;
     const job = await load(jobId, token);
-    return job ? privateResponse({ job, csrf: customerCsrf(jobId, token, sessionSecret()) }) : missingLink();
+    if (!job) return missingLink();
+    const jobLimit = await rateLimited(`tracking-read:repair:${jobId.toLowerCase()}`, 60);
+    return jobLimit ?? privateResponse({ job, csrf: customerCsrf(jobId, token, sessionSecret()) });
   } catch { return unavailable(); }
 }
 
@@ -82,10 +80,10 @@ export async function exchangeCustomerLink(request: Request, jobId: string) {
   try {
     const body = await getSmallJson(request);
     if (!validToken(body?.token)) return missingLink();
-    const limited = await rateLimited(callerBucket(request, "exchange"), 40);
+    const limited = await rateLimited(callerBucket(request.headers, "exchange"), 40);
     if (limited) return limited;
     if (!await checkLink(jobId, body.token)) return missingLink();
-    const jobLimit = await rateLimited(`exchange:repair:${jobId}`, 60);
+    const jobLimit = await rateLimited(`exchange:repair:${jobId.toLowerCase()}`, 60);
     if (jobLimit) return jobLimit;
     const response = privateResponse({ ok: true });
     response.cookies.set(customerCookie, body.token, {
@@ -109,10 +107,10 @@ export async function decideCustomerQuote(request: NextRequest, jobId: string) {
     if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > 2147483647 || (decision !== "approved" && decision !== "declined")) {
       return privateResponse({ error: "Choose a valid quote decision." }, 400);
     }
-    const limited = await rateLimited(callerBucket(request, "decision"), 40);
+    const limited = await rateLimited(callerBucket(request.headers, "decision"), 40);
     if (limited) return limited;
     if (!await checkLink(jobId, token)) return missingLink();
-    const jobLimit = await rateLimited(`decision:repair:${jobId}`, 60);
+    const jobLimit = await rateLimited(`decision:repair:${jobId.toLowerCase()}`, 60);
     if (jobLimit) return jobLimit;
     const { data, error } = await serviceClient().rpc("customer_decide", {
       p_job: jobId, p_digest: digestToken(token), p_version: version, p_decision: decision,

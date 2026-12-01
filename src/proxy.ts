@@ -22,4 +22,4 @@ export async function proxy(request: NextRequest) {
   return response;
 }
 
-export const config = { matcher: ["/staff/:path*", "/mfa", "/auth/setup", "/sign-in"] };
+export const config = { matcher: ["/staff/:path*", "/admin/:path*", "/mfa", "/auth/setup", "/sign-in"] };

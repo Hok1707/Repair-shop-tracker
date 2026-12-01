@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslator } from "@/components/preference-controls";
+
 import { useRef, useState } from "react";
 import { ActionForm } from "./action-form";
 import type { FormResult } from "@/app/staff/[shopId]/actions";
@@ -8,6 +10,7 @@ export function UpdateComposer({ action, endpoint, timeZone, drafting }: {
   action: (state: FormResult, form: FormData) => Promise<FormResult>;
   endpoint: string; timeZone: string; drafting: boolean;
 }) {
+  const { t } = useTranslator();
   const [message, setMessage] = useState("");
   const [language, setLanguage] = useState("English");
   const [pending, setPending] = useState(false);
@@ -30,24 +33,24 @@ export function UpdateComposer({ action, endpoint, timeZone, drafting }: {
 
   return <div className="stack">
     {drafting && <div className="stack">
-      <label>Draft language<select value={language} onChange={(event) => setLanguage(event.target.value)}>
-        <option>English</option><option>Khmer</option>
+      <label>{t("Draft language")}<select value={language} onChange={(event) => setLanguage(event.target.value)}>
+        <option value="English">{t("English")}</option><option value="Khmer">{t("Khmer")}</option>
       </select></label>
       <button className="secondary" type="button" disabled={pending || message.trim().length > 0} onClick={draft}>
-        {pending ? "Drafting…" : "Draft with AI"}
+        {t(pending ? "Drafting…" : "Draft with AI")}
       </button>
-      {feedback && <p role="status" className="muted">{feedback}</p>}
+      {feedback && <p role="status" className="muted">{t(feedback)}</p>}
     </div>}
     <ActionForm action={async (state, data) => {
       revision.current++;
       const result = await action(state, data);
       if (!result.error) { setMessage(""); setFeedback(""); }
       return result;
-    }} label="Publish update">
+    }} label={t("Publish update")}>
       <input type="hidden" name="operation" value="publish" />
-      <label>Message customers can see<textarea name="message" required maxLength={1000}
+      <label>{t("Message customers can see")}<textarea name="message" required maxLength={1000}
         value={message} onChange={(event) => { revision.current++; setMessage(event.target.value); }} /></label>
-      <label>Following update deadline ({timeZone}, optional)<input type="datetime-local" name="deadline" /></label>
+      <label>{t("Following update deadline")} ({timeZone}, {t("optional")})<input type="datetime-local" name="deadline" /></label>
     </ActionForm>
   </div>;
 }

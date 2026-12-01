@@ -10,6 +10,14 @@
 
 **Spec:** [Repair shop tracker design](../specs/2026-11-30-repair-shop-tracker-design.md)
 
+## Development workflow tools
+
+- **Ponytail** (`engineering-suite-ponytail:ponytail`). Use the smallest change that meets the task. Reuse existing components, server actions, and database functions before adding infrastructure or dependencies.
+- **Caveman** (`$caveman`). Keep progress updates and handoffs concise while preserving exact commands, errors, and verification results.
+- **Context7**. Look up version-relevant library documentation when using unfamiliar or version-sensitive APIs. For Next.js, start with the installed documentation under `node_modules/next/dist/docs/` as required by `AGENTS.md`.
+- **UI/UX Pro Max** (`$ui-ux-pro-max`). Use for staff dashboard, intake, sign-in, and customer tracking changes. Check responsive layout, keyboard access, contrast, and reduced motion against the project's design.
+- **ECC** (`ecc@ecc`). Select the ECC skill that fits the task, such as `ecc:source-command-build-fix` for build failures or `ecc:source-command-test-coverage` for coverage gaps. Use its Chrome DevTools integration when interactive browser debugging is useful.
+
 ## Global Constraints
 
 - Pilot one phone repair shop with manual link sharing and synthetic data in development and previews.

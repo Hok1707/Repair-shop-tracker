@@ -21,7 +21,7 @@ Create a confirmed email/password user in Supabase Auth. For local development, 
 
 ```sql
 with owner_account as (
-  select id from auth.users where email = 'owner@example.test' and email_confirmed_at is not null
+  select id from auth.users where email = 'hengkimhok07@gmail.com' and email_confirmed_at is not null
 ), new_shop as (
   insert into public.shops (name, time_zone, retention_days)
   select 'Pilot Phone Repair', 'Asia/Phnom_Penh', 180 from owner_account

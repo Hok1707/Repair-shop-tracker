@@ -152,3 +152,48 @@ describe("Supabase Postgres migrations", () => {
     expect((await db.query("select customer_name,contact from public.jobs where id=$1", [job])).rows).toEqual([{ customer_name: null, contact: null }]);
   });
 });
+
+describe("platform administration", () => {
+  it("keeps aggregate access separate and suspends existing customer sessions", async () => {
+    const job = await createJob();
+    const digest = "c".repeat(64);
+    await issue(job, digest);
+    await db.query("insert into app_private.platform_admins(user_id) values ($1)", [outsider]);
+    const directory = (tx: Transaction) => tx.query<Record<string, unknown>>("select * from public.platform_shop_page()");
+    await expect(as("authenticated", owner, directory)).rejects.toMatchObject({ code: "42501" });
+    await expect(as("authenticated", outsider, directory, "aal1")).rejects.toMatchObject({ code: "42501" });
+    const visible = await as("authenticated", outsider, directory);
+    expect(visible.rows).toHaveLength(2);
+    expect(Object.keys(visible.rows[0]).sort()).toEqual(["id", "member_count", "name", "repair_count", "suspended"]);
+    expect((await as("authenticated", outsider, (tx) => tx.query("select * from public.jobs"))).rows).toEqual([]);
+    expect((await as("authenticated", outsider, (tx) => tx.query("select * from public.shop_memberships"))).rows).toEqual([]);
+    const suspend = (state: boolean) => as("authenticated", outsider, (tx) =>
+      tx.query("select public.set_shop_suspension($1,$2)", [shop, state]));
+    try {
+      await suspend(true);
+      expect(await details(job, digest)).toBeNull();
+      expect(await decide(job, 1, "approved", digest)).toBe("invalid_link");
+      await expect(createJob()).rejects.toMatchObject({ code: "42501" });
+      await suspend(false);
+      expect(await details(job, digest)).toMatchObject({ status: "received" });
+      const events = await db.query("select action from app_private.platform_audit where shop_id=$1 and actor_id=$2 order by id", [shop, outsider]);
+      expect(events.rows).toEqual([{ action: "suspended" }, { action: "reactivated" }]);
+    } finally {
+      await suspend(false);
+      await db.query("delete from app_private.platform_admins where user_id=$1", [outsider]);
+      await db.query("delete from public.customer_links where job_id=$1", [job]);
+    }
+  });
+
+  it("limits direct link issuance without blocking revocation", async () => {
+    const job = await createJob();
+    const bucket = `issue-link:staff:${owner}`;
+    await db.query("delete from app_private.rate_windows where bucket=$1", [bucket]);
+    try {
+      for (let i = 0; i < 10; i++) await issue(job, "d".repeat(64));
+      await expect(issue(job, "d".repeat(64))).rejects.toMatchObject({ code: "P4290" });
+      await as("authenticated", owner, (tx) => tx.query("select public.change_customer_link($1,$2,null)", [shop, job]));
+      expect(await details(job, "d".repeat(64))).toBeNull();
+    } finally { await db.query("delete from app_private.rate_windows where bucket=$1", [bucket]); }
+  });
+});

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslator } from "@/components/preference-controls";
+
 import { useEffect, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { formatDeadline, money, statusLabels, type CustomerJob, type RepairStatus } from "@/lib/repair";
@@ -13,6 +15,7 @@ type TrackingResult = { job: CustomerJob; csrf: string };
 type Decision = "approved" | "declined";
 
 export function TrackingView({ jobId }: { jobId: string }) {
+  const { t, locale } = useTranslator();
   const [result, setResult] = useState<TrackingResult | null>(null);
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -82,53 +85,60 @@ export function TrackingView({ jobId }: { jobId: string }) {
     finally { setPending(false); }
   }
 
-  if (error) return <section className="card stack"><h1>{error}</h1>
-    {error === "This repair link is unavailable." && <p>Contact the shop for a new link.</p>}
+  if (error) return <section className="card stack"><h1>{t(error)}</h1>
+    {error === "This repair link is unavailable." && <p>{t("Contact the shop for a new link.")}</p>}
   </section>;
-  if (!result) return <p role="status" className="muted">Loading repair status…</p>;
+  if (!result) return <p role="status" className="muted">{t("Loading repair status…")}</p>;
   const { job } = result;
   const step = stages.indexOf(job.status);
   const closed = job.status === "collected" || job.status === "returned";
   const title = job.status === "in_repair" && job.quote?.decision !== "approved"
     ? job.quote?.decision === "declined" ? "Work is paused." : "Waiting for quote approval."
     : heading[job.status];
+  const awaitingDecision = Boolean(job.quote && !job.quote.decision && !closed);
+  const progress = (
+    <section key="progress" className="card stack" aria-label={t("Repair progress")}>
+      <h2>{t("Repair progress")}</h2>
+      <ol className="timeline">
+        {(job.status === "returned" ? ["returned" as const] : stages).map((stage, index) => <li key={stage}
+          aria-current={stage === job.status ? "step" : undefined}
+          data-done={stage === job.status || (step >= 0 && index < step)}>
+          <motion.span aria-hidden="true" className="timeline-dot"
+            initial={reduced || stage !== job.status ? false : { scale: .78 }}
+            animate={{ scale: 1 }} transition={{ duration: reduced ? 0 : .18 }} />
+          <span>{t(statusLabels[stage])}</span>
+        </li>)}
+      </ol>
+    </section>
+  );
+  const quote = (
+    job.quote && <section key="quote" className={awaitingDecision ? "card stack quote-priority" : "card stack"}><h2>{t("Repair quote")}</h2>
+      <p className="quote-amount">{money(job.quote.amount_minor, job.quote.currency, locale)}</p>
+      <p className="break-long">{job.quote.scope}</p>
+      {job.quote.decision ? <p><span className="pill">{t(job.quote.decision === "approved" ? "Approved" : "Declined")}</span></p>
+        : !closed && <div className="quote-actions">
+          <button type="button" className="primary" disabled={pending} onClick={() => decide("approved")}>{t("Approve quote")}</button>
+          <button type="button" className="secondary" disabled={pending} onClick={() => decide("declined")}>{t("Decline quote")}</button>
+        </div>}
+      <div role="status" aria-live="polite">{feedback && <motion.p initial={reduced ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : .16 }}>{t(feedback)}</motion.p>}</div>
+    </section>
+  );
   return <>
     <header className="tracking-lead">
-      <h1>{title}</h1>
-      {job.nextUpdateBy && <p className="muted">Next update by <strong>{formatDeadline(job.nextUpdateBy, job.timeZone)}</strong></p>}
+      <h1>{t(title)}</h1>
+      {job.nextUpdateBy && <p className="tracking-deadline">
+        <span>{t("Next update by")}</span>
+        <time dateTime={job.nextUpdateBy}>{formatDeadline(job.nextUpdateBy, job.timeZone, locale)}</time>
+      </p>}
     </header>
     <div className="details-grid">
-      <section className="card stack" aria-label="Repair progress">
-        <h2>Repair progress</h2>
-        <ol className="timeline">
-          {(job.status === "returned" ? ["returned" as const] : stages).map((stage, index) => <li key={stage}
-            aria-current={stage === job.status ? "step" : undefined}
-            data-done={stage === job.status || (step >= 0 && index < step)}>
-            <motion.span aria-hidden="true" className="timeline-dot"
-              initial={reduced || stage !== job.status ? false : { scale: .78 }}
-              animate={{ scale: 1 }} transition={{ duration: reduced ? 0 : .18 }} />
-            <span>{statusLabels[stage]}</span>
-          </li>)}
-        </ol>
-      </section>
-      <div className={job.quote && !job.quote.decision && !closed ? "stack tracking-quote" : "stack"}>
-        {job.quote && <section className="card stack"><h2>Repair quote</h2>
-          <p className="quote-amount">{money(job.quote.amount_minor, job.quote.currency)}</p>
-          <p className="break-long">{job.quote.scope}</p>
-          {job.quote.decision ? <p><span className="pill">{job.quote.decision === "approved" ? "Approved" : "Declined"}</span></p>
-            : !closed && <div className="quote-actions">
-              <button type="button" className="primary" disabled={pending} onClick={() => decide("approved")}>Approve quote</button>
-              <button type="button" className="secondary" disabled={pending} onClick={() => decide("declined")}>Decline</button>
-            </div>}
-          <div role="status" aria-live="polite">{feedback && <motion.p initial={reduced ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }} transition={{ duration: reduced ? 0 : .16 }}>{feedback}</motion.p>}</div>
-        </section>}
-        {job.updates.length > 0 && <section className="card stack"><h2>Shop updates</h2>
-          <ul className="update-list">{job.updates.map((update, index) => <li key={`${update.at}-${index}`}>
-            <p className="break-long">{update.message}</p><time dateTime={update.at} className="muted">{formatDeadline(update.at, job.timeZone)}</time>
-          </li>)}</ul>
-        </section>}
-      </div>
+      {awaitingDecision ? [quote, progress] : [progress, quote]}
     </div>
+    {job.updates.length > 0 && <section className="card stack tracking-updates"><h2>{t("Shop updates")}</h2>
+      <ul className="update-list">{job.updates.map((update, index) => <li key={`${update.at}-${index}`}>
+        <p className="break-long">{update.message}</p><time dateTime={update.at} className="muted">{formatDeadline(update.at, job.timeZone, locale)}</time>
+      </li>)}</ul>
+    </section>}
   </>;
 }

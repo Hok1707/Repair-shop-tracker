@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslator } from "@/components/preference-controls";
+
 import { useEffect, useRef, useState } from "react";
 import { MotionConfig, motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
@@ -13,6 +15,7 @@ function createNavigation() {
 }
 
 export function StaffNavigation({ shopId, owner }: { shopId: string; owner: boolean }) {
+  const { t } = useTranslator();
   const [store] = useState(createNavigation);
   const open = useStore(store, (state) => state.open);
   const setOpen = useStore(store, (state) => state.setOpen);
@@ -45,21 +48,21 @@ export function StaffNavigation({ shopId, owner }: { shopId: string; owner: bool
   }, [setOpen]);
 
   const renderLinks = () => <>
-    <Link onClick={() => setOpen(false)} className="quiet" href={`/staff/${shopId}/jobs`}>Repairs</Link>
-    {owner && <Link onClick={() => setOpen(false)} className="quiet" href={`/staff/${shopId}/team`}>Team</Link>}
-    <Link onClick={() => setOpen(false)} className="quiet" href="/staff">Your shops</Link>
+    <Link onClick={() => setOpen(false)} className="quiet" href={`/staff/${shopId}/jobs`}>{t("Repairs")}</Link>
+    {owner && <Link onClick={() => setOpen(false)} className="quiet" href={`/staff/${shopId}/team`}>{t("Team")}</Link>}
+    <Link onClick={() => setOpen(false)} className="quiet" href="/staff">{t("Your shops")}</Link>
   </>;
 
   return <>
-    <nav className="staff-nav" aria-label="Staff">{renderLinks()}</nav>
+    <nav className="staff-nav" aria-label={t("Staff")}>{renderLinks()}</nav>
     <div className="mobile-menu">
-      <button ref={trigger} type="button" className="secondary" aria-expanded={open} aria-controls="staff-menu" onClick={() => setOpen(true)}>Menu</button>
-      <dialog ref={dialog} id="staff-menu" aria-label="Staff navigation"
+      <button ref={trigger} type="button" className="secondary" aria-expanded={open} aria-controls="staff-menu" onClick={() => setOpen(true)}>{t("Menu")}</button>
+      <dialog ref={dialog} id="staff-menu" aria-label={t("Staff navigation")}
         onCancel={(event) => { event.preventDefault(); setOpen(false); }}>
         <MotionConfig reducedMotion="user">
           <motion.div initial={false} animate={open && !reduced ? { x: 0, opacity: 1 } : { x: reduced ? 0 : -8, opacity: reduced ? 1 : 0 }} transition={{ duration: reduced ? 0 : .18 }}>
-            <button autoFocus type="button" className="secondary" onClick={() => setOpen(false)}>Close menu</button>
-            <nav aria-label="Staff mobile">{renderLinks()}</nav>
+            <button autoFocus type="button" className="secondary" onClick={() => setOpen(false)}>{t("Close menu")}</button>
+            <nav aria-label={t("Staff mobile")}>{renderLinks()}</nav>
           </motion.div>
         </MotionConfig>
       </dialog>

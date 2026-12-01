@@ -21,12 +21,12 @@ export function parseMinorAmount(input: string, currency: "USD" | "KHR") {
   return Number.isSafeInteger(amount) && amount <= 2_000_000_000 ? amount : null;
 }
 
-export function money(amount: number, currency: string) {
-  return new Intl.NumberFormat("en", { style: "currency", currency, ...(currency === "KHR" ? { maximumFractionDigits: 0, minimumFractionDigits: 0 } : {}) }).format(amount / 100);
+export function money(amount: number, currency: string, locale = "en") {
+  return new Intl.NumberFormat(locale, { style: "currency", currency, ...(currency === "KHR" ? { maximumFractionDigits: 0, minimumFractionDigits: 0 } : {}) }).format(amount / 100);
 }
 
-export function formatDeadline(instant: string, timeZone: string) {
-  return new Intl.DateTimeFormat("en", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" }).format(new Date(instant));
+export function formatDeadline(instant: string, timeZone: string, locale = "en") {
+  return new Intl.DateTimeFormat(locale, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone, timeZoneName: "short" }).format(new Date(instant));
 }
 
 export function followUpState(instant: string, now: Date, timeZone: string): FollowUp | null {

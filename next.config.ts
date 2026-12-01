@@ -10,6 +10,7 @@ const config: NextConfig = {
     return [
       { source: "/:path*", headers: [{ key: "X-Content-Type-Options", value: "nosniff" }, { key: "X-Frame-Options", value: "DENY" }] },
       { source: "/staff/:path*", headers: privateHeaders },
+      { source: "/admin/:path*", headers: [...privateHeaders, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       { source: "/track/:path*", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }, { key: "X-Robots-Tag", value: "noindex, nofollow" }] },
       { source: "/auth/:path*", headers: [...privateHeaders, { key: "Referrer-Policy", value: "no-referrer" }] },
     ];
